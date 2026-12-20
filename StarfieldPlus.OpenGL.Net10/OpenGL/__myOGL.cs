@@ -1,6 +1,5 @@
 ﻿using GLFW;
 using static OpenGL.GL;
-using System.Drawing;
 using System.Drawing.Imaging;
 
 
@@ -12,11 +11,16 @@ class myOGL
     // Set some common hints for the OpenGL profile creation
     public static void PrepareContextHints()
     {
+        bool isDebug = false;
+#if DEBUG
+        isDebug = true;
+#endif
+
         var monitor = Glfw.PrimaryMonitor;
         var mode = Glfw.GetVideoMode(monitor);
 
         Glfw.WindowHint(Hint.Decorated, false);
-        Glfw.WindowHint(Hint.Floating, true);
+        Glfw.WindowHint(Hint.Floating, isDebug ? false : true);
         Glfw.WindowHint(Hint.RedBits, mode.RedBits);
         Glfw.WindowHint(Hint.GreenBits, mode.GreenBits);
         Glfw.WindowHint(Hint.BlueBits, mode.BlueBits);
