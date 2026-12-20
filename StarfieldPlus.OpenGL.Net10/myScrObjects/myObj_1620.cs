@@ -43,9 +43,9 @@ namespace my
 
         // ---------------------------------------------------------------------------------------------------------------
 
-        private static bool usePredefinedPts = false, useRandMass = false;
-        private static int N = 0, n = 0, gravMode = 0, distribMode = -1, attractorColorMode = -1;
-        private static int distrParam1 = -1, distrParam2 = -1, distrParam3 = -1, distrParam4 = -1;
+        private static bool useRandMass = false;
+        private static int N = 0, n = 0, gravMode = 0, distribMode = -1, attractorColorMode = -1, attractorDistribMode = -1;
+        private static int distrParam1 = -1, distrParam2 = -1, distrParam3 = -1, distrParam4 = -1, predefinedPtsMode = -1;
         private static int globalColorStage = 0, globalColorTtl = 0;
         private static float gl_R = 0, gl_G = 0, gl_B = 0;
 
@@ -72,21 +72,28 @@ namespace my
                 int paddedCount = (N + vectorSize - 1) / vectorSize * vectorSize;
                 N = paddedCount;
 
-                n = 3 + rand.Next(7);
+                // Set to 25, but this number will be changed
+                n = 25;
 
                 gravMode = rand.Next(3);
-
-                usePredefinedPts = myUtils.randomChance(rand, 1, 3);
+                predefinedPtsMode = myUtils.randomChance(rand, 1, 3) ? rand.Next(2) : -1;
                 useRandMass = myUtils.randomChance(rand, 1, 3);
+                globalColorTtl = 10000;
 
-                if (usePredefinedPts)
+                attractorDistribMode = rand.Next(7);
+
+                switch (rand.Next(3))
                 {
-                    n = myUtils.randomChance(rand, 1, 2)
-                            ? 5
-                            : 7;
+                    case 0: n = 3 + rand.Next( 7); break;
+                    case 1: n = 3 + rand.Next(14); break;
+                    case 2: n = 3 + rand.Next(21); break;
                 }
 
-                globalColorTtl = 10000;
+                switch (predefinedPtsMode)
+                {
+                    case 0: n = 5; break;
+                    case 1: n = 7; break;
+                }
             }
 
             initLocal();
@@ -112,7 +119,7 @@ namespace my
                             $"gravMode : {gravMode}\n"                     +
                             $"distribMode : {distribMode}\n"               +
                             $"attractorColorMode : {attractorColorMode}\n" +
-                            $"usePredefinedPts : {usePredefinedPts}\n"     +
+                            $"predefinedPtsMode : {predefinedPtsMode}\n"   +
                             $"useRandMass : {useRandMass}\n"
                 ;
             return str;
@@ -144,19 +151,7 @@ namespace my
 
             for (int id = 0; id < n; id++)
             {
-                if (usePredefinedPts)
-                {
-                    float[] arrX = { gl_x0 - 1000, gl_x0 - 500, gl_x0, gl_x0 + 500, gl_x0 + 1000,       gl_x0,       gl_x0,     8,     9,     0 };
-                    float[] arrY = {        gl_y0,       gl_y0, gl_y0,       gl_y0,        gl_y0, gl_y0 - 500, gl_y0 + 500, gl_y0, gl_y0, gl_y0 };
-
-                    X[id] = arrX[id];
-                    Y[id] = arrY[id];
-                }
-                else
-                {
-                    X[id] = rand.Next(gl_Width);
-                    Y[id] = rand.Next(gl_Height);
-                }
+                getAttractorDistribution(id);
 
                 attrState[id].angle = 0;
                 attrState[id].dAngle = myUtils.randFloatSigned(rand, 0.01f) * 0.1f;
@@ -613,7 +608,7 @@ namespace my
         private void getHeavyParticleColor(int id)
         {
             if (attractorColorMode < 0)
-                attractorColorMode = rand.Next(4);
+                attractorColorMode = rand.Next(7);
 
             switch (attractorColorMode)
             {
@@ -629,22 +624,73 @@ namespace my
                     R[id] = G[id] = B[id] = 0;
                     break;
 
-                // All Black -- Ext
+                // All Black, but later on will change
                 case 2:
                     R[id] = G[id] = B[id] = gl_R = gl_B = gl_G = 0;
                     break;
 
-                // R - G - B
+                // Single light color
                 case 3:
-                    switch (rand.Next(3))
                     {
-                        case 0: R[id] = 1; G[id] = 0; B[id] = 0; break;
-                        case 1: R[id] = 0; G[id] = 1; B[id] = 0; break;
-                        case 2: R[id] = 0; G[id] = 0; B[id] = 1; break;
+                        if (gl_R + gl_G + gl_G == 0)
+                        {
+                            do {
+                                gl_R = myUtils.randFloat(rand);
+                                gl_G = myUtils.randFloat(rand);
+                                gl_B = myUtils.randFloat(rand);
+                            }
+                            while (gl_R + gl_G + gl_G < 1.5f);
+                        }
+
+                        R[id] = gl_R;
+                        G[id] = gl_G;
+                        B[id] = gl_B;
+                    }
+                    break;
+
+                // Single dark color
+                case 4:
+                    {
+                        if (gl_R + gl_G + gl_G == 0)
+                        {
+                            do {
+                                gl_R = myUtils.randFloat(rand);
+                                gl_G = myUtils.randFloat(rand);
+                                gl_B = myUtils.randFloat(rand);
+                            }
+                            while (gl_R + gl_G + gl_G > 1.0f);
+                        }
+
+                        R[id] = gl_R;
+                        G[id] = gl_G;
+                        B[id] = gl_B;
+                    }
+                    break;
+
+                // Random Light
+                case 5:
+                    {
+                        do {
+                            R[id] = myUtils.randFloat(rand);
+                            G[id] = myUtils.randFloat(rand);
+                            B[id] = myUtils.randFloat(rand);
+                        }
+                        while (R[id] + G[id] + B[id] < 1.5f);
+                    }
+                    break;
+
+                // Random Dark
+                case 6:
+                    {
+                        do {
+                            R[id] = myUtils.randFloat(rand);
+                            G[id] = myUtils.randFloat(rand);
+                            B[id] = myUtils.randFloat(rand);
+                        }
+                        while (R[id] + G[id] + B[id] > 1.0f);
                     }
                     break;
             }
-
         }
 
         // ---------------------------------------------------------------------------------------------------------------
@@ -684,5 +730,78 @@ namespace my
         }
 
         // ---------------------------------------------------------------------------------------------------------------
+
+        private void getAttractorDistribution(int id)
+        {
+            if (predefinedPtsMode >= 0)
+            {
+                switch (predefinedPtsMode)
+                {
+                    // n = 5
+                    case 0:
+                        {
+                            float[] arrX = { gl_x0 - 1000, gl_x0 - 500, gl_x0, gl_x0 + 500, gl_x0 + 1000 };
+                            float[] arrY = { gl_y0,        gl_y0,       gl_y0, gl_y0,       gl_y0        }; 
+                            X[id] = arrX[id];
+                            Y[id] = arrY[id];
+                        }
+                        break;
+
+                    // n = 7
+                    case 1:
+                        {
+                            float[] arrX = { gl_x0 - 1000, gl_x0 - 500, gl_x0, gl_x0 + 500, gl_x0 + 1000, gl_x0,       gl_x0       };
+                            float[] arrY = { gl_y0,        gl_y0,       gl_y0, gl_y0,       gl_y0,        gl_y0 - 500, gl_y0 + 500 };
+                            X[id] = arrX[id];
+                            Y[id] = arrY[id];
+                        }
+                        break;
+                }
+            }
+            else
+            {
+                switch (attractorDistribMode)
+                {
+                    // Random distribution, offset 100 from borders
+                    case 0: case 1: case 2: case 3: case 4:
+                        {
+                            X[id] = rand.Next(gl_Width  - 200) + 100;
+                            Y[id] = rand.Next(gl_Height - 200) + 100;
+                        }
+                        break;
+
+                    // Circular distribution
+                    case 5:
+                        {
+                            float theta = (TWO_PI / n) * id;
+                            X[id] = gl_x0 + 666 * (float)Math.Sin(theta);
+                            Y[id] = gl_y0 + 666 * (float)Math.Cos(theta);
+                        }
+                        return;
+
+                    // Circular distribution, one in the center
+                    case 6:
+                        {
+                            if (id == 0)
+                            {
+                                X[id] = gl_x0;
+                                Y[id] = gl_y0;
+                            }
+                            else
+                            {
+                                float theta = (TWO_PI / (n - 1)) * id;
+                                X[id] = gl_x0 + 666 * (float)Math.Sin(theta);
+                                Y[id] = gl_y0 + 666 * (float)Math.Cos(theta);
+                            }
+                        }
+                        return;
+                }
+            }
+
+            return;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
     }
 };
