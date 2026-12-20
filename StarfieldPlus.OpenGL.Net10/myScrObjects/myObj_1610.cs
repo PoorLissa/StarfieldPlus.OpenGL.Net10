@@ -14,7 +14,7 @@ namespace my
     public class myObj_1610 : myObject
     {
         // Priority
-        public static int Priority => 10;
+        public static int Priority => 9910;
 		public static System.Type Type => typeof(thisClass);
 
         const float TWO_PI = 6.28318530718f;
@@ -32,7 +32,7 @@ namespace my
         private static float gl_R = 0, gl_G = 0, gl_B = 0;
         private static float dimAlpha = 0.05f;
 
-        private static myScreenGradient grad = null;
+        private static myScreenGradient? grad = null;
 
         // ---------------------------------------------------------------------------------------------------------------
 
@@ -225,8 +225,6 @@ namespace my
                     // Runs concurrently on multiple threads
                     System.Threading.Tasks.Parallel.For(n, list.Count, i =>
                     {
-                        func1(i);
-                        return;
                         switch (ownGravMode)
                         {
                             case 0: func1(i); break;
@@ -445,8 +443,6 @@ namespace my
             {
                 distribMode = rand.Next(7);
             }
-
-            distribMode = 0;
 
             switch (distribMode)
             {

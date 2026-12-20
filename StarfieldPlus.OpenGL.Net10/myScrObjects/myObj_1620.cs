@@ -15,27 +15,37 @@ namespace my
     public class myObj_1620 : myObject
     {
         // Priority
-        public static int Priority => 999910;
+        public static int Priority => 99910;
 		public static System.Type Type => typeof(thisClass);
 
         const float TWO_PI = 6.28318530718f;
 
-        // --- Vectorization ---------------------------------------------------------------------------------------------
+        struct AttractorState
+        {
+            public int ttl;
+            public float angle;
+            public float dAngle;
+        }
+
+        private static AttractorState[] attrState = null;
+
+        // --- Vectorization (using Structure of Arrays (SoA) pattern) ---------------------------------------------------
 
         // Attractors
-        public static float[]? X = null, Y = null, Mass = null, Size = null;
+        private static float[] X = null, Y = null, Mass = null, Size = null;
+        private static float[] R = null, G = null, B = null;
+        private static float[] colorAbsorptionRate = null;
 
         // Small particles
-        public static float[]? x = null, y = null, dx = null, dy = null, mass = null, size = null;
+        private static float[] x = null, y = null, dx = null, dy = null, mass = null, size = null;
+        private static float[] r = null, g = null, b = null, a = null;
 
         // ---------------------------------------------------------------------------------------------------------------
 
         private int ttl;
-        private float A, R, G, B, angle = 0, dAngle, totalPull;
-        private float weightedR, weightedG, weightedB;
 
         private static bool usePredefinedPts = false, useRandMass = false;
-        private static int N = 0, n = 0, shape = 0, gravMode = 0, distribMode = -1, frameSkipper = 1, attractorColorMode = -1;
+        private static int N = 0, n = 0, gravMode = 0, distribMode = -1, attractorColorMode = -1;
         private static int distrParam1 = -1, distrParam2 = -1, distrParam3 = -1, distrParam4 = -1;
         private static int globalColorStage = 0, globalColorTtl = 0;
         private static float gl_R = 0, gl_G = 0, gl_B = 0;
@@ -59,17 +69,13 @@ namespace my
             {
                 N = 250 * 1000 * 4;
 
-                // Pad arrays to the next multiple of Vector<float>.Count to avoid out-of-bounds reads
+                // Pad N to the next multiple of Vector<float>.Count to avoid out-of-bounds reads
                 int vectorSize = Vector<float>.Count;
                 int paddedCount = (N + vectorSize - 1) / vectorSize * vectorSize;
                 N = paddedCount;
 
                 n = 3 + rand.Next(7);
-                n = 5;
 
-                frameSkipper = 1;
-
-                shape = 0;
                 gravMode = rand.Next(3);
 
                 usePredefinedPts = myUtils.randomChance(rand, 1, 3);
@@ -110,7 +116,8 @@ namespace my
                             $"attractorColorMode : {attractorColorMode}\n" +
                             $"usePredefinedPts : {usePredefinedPts}\n"     +
                             $"useRandMass : {useRandMass}\n"               +
-                            $"frameSkipper : {frameSkipper}\n";
+                            $"file: {colorPicker.GetFileName()}"
+                ;
             return str;
         }
 
@@ -127,17 +134,23 @@ namespace my
         protected override void generateNew()
         {
             // Attractors
+            attrState = new AttractorState[n];
+
             X = new float[n];
             Y = new float[n];
             Mass = new float[n];
             Size = new float[n];
+            R = new float[n];
+            G = new float[n];
+            B = new float[n];
+            colorAbsorptionRate = new float[n];
 
             for (int id = 0; id < n; id++)
             {
                 if (usePredefinedPts)
                 {
-                    float[] arrX = { gl_x0 - 1000, gl_x0 - 500, gl_x0, gl_x0 + 500, gl_x0 + 1000, gl_x0, gl_x0, 8, 9, 0 };
-                    float[] arrY = { gl_y0, gl_y0, gl_y0, gl_y0, gl_y0, gl_y0 - 500, gl_y0 + 500, gl_y0, gl_y0, gl_y0 };
+                    float[] arrX = { gl_x0 - 1000, gl_x0 - 500, gl_x0, gl_x0 + 500, gl_x0 + 1000,       gl_x0,       gl_x0,     8,     9,     0 };
+                    float[] arrY = {        gl_y0,       gl_y0, gl_y0,       gl_y0,        gl_y0, gl_y0 - 500, gl_y0 + 500, gl_y0, gl_y0, gl_y0 };
 
                     X[id] = arrX[id];
                     Y[id] = arrY[id];
@@ -148,11 +161,23 @@ namespace my
                     Y[id] = rand.Next(gl_Height);
                 }
 
+                attrState[id].angle = 0;
+                attrState[id].dAngle = myUtils.randFloatSigned(rand, 0.01f) * 0.1f;
+                attrState[id].ttl = 10000 + rand.Next(12345);
+
                 Size[id] = 3;
                 Mass[id] = 1000 + (useRandMass ? rand.Next(3333) : 0);
-                Mass[id] = 3333;
+                colorAbsorptionRate[id] = 10;
 
-                getHeavyParticleColor();
+                switch (rand.Next(4))
+                {
+                    case 0: colorAbsorptionRate[id] += rand.Next(  10); break;
+                    case 1: colorAbsorptionRate[id] += rand.Next( 100); break;
+                    case 2: colorAbsorptionRate[id] += rand.Next(1000); break;
+                    case 3: colorAbsorptionRate[id] += rand.Next(3000); break;
+                }
+
+                getHeavyParticleColor(id);
             }
 
             // Small particles
@@ -162,6 +187,10 @@ namespace my
             dy = new float[N];
             mass = new float[N];
             size = new float[N];
+            r = new float[N];
+            g = new float[N];
+            b = new float[N];
+            a = new float[N];
 
             for (int id = 0; id < N; id++)
             {
@@ -171,6 +200,11 @@ namespace my
                 size[id] = 0.5f;
                 mass[id] = 1.0f;
 
+                r[id] = myUtils.randFloat(rand);
+                g[id] = myUtils.randFloat(rand);
+                b[id] = myUtils.randFloat(rand);
+                a[id] = 0.1f;
+
                 setInitialDistribution(id);
             }
 
@@ -179,23 +213,41 @@ namespace my
 
         // ---------------------------------------------------------------------------------------------------------------
 
-        protected override void Move()
-        {
-            //System.Diagnostics.Trace.WriteLine($"max dist = {max_dist}");
-        }
-
         protected void Move(int idUseless)
         {
+            //System.Diagnostics.Trace.WriteLine($"max dist = {max_dist}");
+
+            if (--globalColorTtl == 0)
+                setGlobalColor();
+
+            // Initial loop over the attractors one by one
+            for (int attr = 0; attr < n; attr++)
+            {
+                attrState[attr].angle += attrState[attr].dAngle;
+
+                if (--attrState[attr].ttl == 0)
+                {
+                    X[attr] = rand.Next(gl_Width);
+                    Y[attr] = rand.Next(gl_Height);
+                    attrState[attr].ttl = 10000 + rand.Next(12345);
+                    Mass[attr] = 1000 + (useRandMass ? rand.Next(3333) : 0);
+                }
+            }
+
             int vectorSize = Vector<float>.Count;
             int chunkCount = N / vectorSize;        // Total padded SIMD chunks
 
-            float G = 0.00001f;
-            //G = 2.0f; // for dist^3
+            float Grav = 0.00001f;
+            //Grav = 2.0f; // for dist^3
+
             var vSoftening = new Vector<float>(1e-4f);
-            var vG = new Vector<float>(G);
+            var vG = new Vector<float>(Grav);
+
+            var vNul = Vector<float>.Zero;
+            var vOne = Vector<float>.One;
 
             // Parallelize across chunks of small particles for multi-core scaling
-            Parallel.For(0, chunkCount, chunkIndex =>
+            System.Threading.Tasks.Parallel.For(0, chunkCount, chunkIndex =>
             {
                 int i = chunkIndex * vectorSize;
 
@@ -205,59 +257,136 @@ namespace my
                 var vDx = new Vector<float>(dx, i);
                 var vDy = new Vector<float>(dy, i);
 
+                var vR = new Vector<float>(r, i);
+                var vG = new Vector<float>(g, i);
+                var vB = new Vector<float>(b, i);
+
                 var vAccX = Vector<float>.Zero;
                 var vAccY = Vector<float>.Zero;
 
-                // Loop over the attractors
+                // Register-only accumulators (no need for external arrays!)
+                var vTotalWeight = Vector<float>.Zero;
+                var vWeightedR = Vector<float>.Zero;
+                var vWeightedG = Vector<float>.Zero;
+                var vWeightedB = Vector<float>.Zero;
+
+                // Loop over the attractors one by one
                 for (int attr = 0; attr < n; attr++)
                 {
                     // Broadcast attractor's properties across all SIMD lanes
                     var vBaseX = new Vector<float>(X[attr]);
                     var vBaseY = new Vector<float>(Y[attr]);
-                    var vBaseG_Mass = new Vector<float>(G * Mass[attr]);
+                    var vBaseM = new Vector<float>(Mass[attr]);
 
+                    // Attractor Colors
+                    var vBaseR = new Vector<float>(R[attr]);
+                    var vBaseG = new Vector<float>(G[attr]);
+                    var vBaseB = new Vector<float>(B[attr]);
+                    var vColorAbsorbtionRate = new Vector<float>(colorAbsorptionRate[attr]);
+
+                    var vBaseG_Mass = vBaseM * Grav;
                     var vDiffX = vBaseX - vX;
                     var vDiffY = vBaseY - vY;
 
                     var vDistSq = (vDiffX * vDiffX) + (vDiffY * vDiffY) + vSoftening;
-                    var vDist = Vector.SquareRoot(vDistSq);
-                    var vInvDistCube = Vector<float>.One / (vDistSq * vDist);
 
+                    var vDistInv = Vector<float>.One / Vector.SquareRoot(vDistSq);
+                    var vFactor = vBaseG_Mass * vDistInv;
+
+                    //var vInvDistCube = Vector<float>.One / (vDistSq * vDist); // (1 / dist^3)
                     //var vFactor = vBaseG_Mass * vInvDistCube;
-                    var vFactor = vBaseG_Mass / vDist;
 
                     vAccX += vDiffX * vFactor;
                     vAccY += vDiffY * vFactor;
+
+                    // Accumulate color weighted by (grav_force * attractorAbsorptionRate)
+                    {
+                        var vWeight = vFactor * vColorAbsorbtionRate;
+                        vTotalWeight += vWeight;
+
+                        vWeightedR += vWeight * new Vector<float>(R[attr]);
+                        vWeightedG += vWeight * new Vector<float>(G[attr]);
+                        vWeightedB += vWeight * new Vector<float>(B[attr]);
+                    }
                 }
 
                 // Update velocities and positions in the same pass (fused loop)
-                vDx += vAccX;
-                vDy += vAccY;
+                {
+                    vDx += vAccX;
+                    vDy += vAccY;
 
-                vX += vDx;
-                vY += vDy;
+                    vX += vDx;
+                    vY += vDy;
+                }
+
+                // Final Color Blend (Branchless SIMD)
+                {
+                    // Mask of particles where vTotalWeight > 0
+                    var hasPullMask = Vector.GreaterThan(vTotalWeight, vNul);
+
+                    // Avoid division by zero by replacing 0 weights with 1.0f before dividing
+                    var safeWeight = Vector.ConditionalSelect(hasPullMask, vTotalWeight, vOne);
+                    var invTotalWeight = vOne / safeWeight;
+
+                    var targetR = vWeightedR * invTotalWeight;
+                    var targetG = vWeightedG * invTotalWeight;
+                    var targetB = vWeightedB * invTotalWeight;
+
+                    // Clamp blend to [0.0f, 1.0f]
+                    var blend = Vector.Max(vNul, Vector.Min(vOne, vTotalWeight));
+
+                    // Zero out blend for any particle that had 0 pull
+                    blend = Vector.ConditionalSelect(hasPullMask, blend, vNul);
+
+                    // Lerp toward target and store
+                    vR += (targetR - vR) * blend;
+                    vG += (targetG - vG) * blend;
+                    vB += (targetB - vB) * blend;
+                }
 
                 // Write updated vectors back to memory once per chunk
-                vDx.CopyTo(dx, i);
-                vDy.CopyTo(dy, i);
-                vX.CopyTo(x, i);
-                vY.CopyTo(y, i);
+                {
+                    vDx.CopyTo(dx, i);
+                    vDy.CopyTo(dy, i);
+                     vX.CopyTo(x,  i);
+                     vY.CopyTo(y,  i);
+                     vR.CopyTo(r,  i);
+                     vG.CopyTo(g,  i);
+                     vB.CopyTo(b,  i);
+                }
             });
         }
 
         // ---------------------------------------------------------------------------------------------------------------
 
-        protected override void Show()
-        {
-        }
-
         protected void Show(int id)
         {
-            float size2x = size[id] * 2;
+            // This can be done faster:
+            //
+            // Option 1: Keep Separate Buffers in OpenGL(Fastest — Zero CPU Overhead)
+            // Before writing SIMD transpose code, note that OpenGL does not require instance attributes to be interleaved in a single array.
+            // - Create separate Vertex Buffer Objects(VBOs) for R, G, B, and A(or pack them into one uint[] array as RGBA8).
+            // - Call glVertexAttribDivisor(location, 1) on each attribute.
+            // - Upload your arrays directly with glBufferSubData: 0 CPU conversion time.
+            //
+            // Option 2: Vectorized 4x4 Transpose in C# (If You Must Interleave)
 
-            myPrimitive._RectangleInst.setInstanceCoords(x[id] - size[id], y[id] - size[id], size2x, size2x);
-            myPrimitive._RectangleInst.setInstanceColor(0.5f, 0.5f, 1.0f, 0.1f);
-            myPrimitive._RectangleInst.setInstanceAngle(0);
+            if (id < n)
+            {
+                float size2x = Size[id] * 2;
+
+                myPrimitive._RectangleInst.setInstanceCoords(X[id] - Size[id], Y[id] - Size[id], size2x, size2x);
+                myPrimitive._RectangleInst.setInstanceColor(R[id], G[id], B[id], 0.9f);
+                myPrimitive._RectangleInst.setInstanceAngle(attrState[id].angle);
+            }
+            else
+            {
+                float size2x = size[id] * 2;
+
+                myPrimitive._RectangleInst.setInstanceCoords(x[id] - size[id], y[id] - size[id], size2x, size2x);
+                myPrimitive._RectangleInst.setInstanceColor(r[id], g[id], b[id], a[id]);
+                myPrimitive._RectangleInst.setInstanceAngle(0);
+            }
         }
 
         // ---------------------------------------------------------------------------------------------------------------
@@ -307,8 +436,7 @@ namespace my
 
         private void initShapes()
         {
-            myPrimitive.init_ScrDimmer();
-            base.initShapes(shape, N, 0);
+            base.initShapes(0, N, 0);
 
             grad = new myScreenGradient();
             grad.SetRandomColors(rand, 0.2f);
@@ -318,21 +446,208 @@ namespace my
 
         private void setInitialDistribution(int id)
         {
-            void softenCoords() {
+            void softenCoords()
+            {
                 x[id] += myUtils.randFloatSigned(rand);
                 y[id] += myUtils.randFloatSigned(rand);
             }
 
-            x[id] = rand.Next(gl_Width);
-            y[id] = rand.Next(gl_Height);
+            if (distribMode < 0)
+            {
+                distribMode = rand.Next(7);
+            }
 
-            //softenCoords();
+            switch (distribMode)
+            {
+                // Random x, random y : full screen (or very large symmetrical box)
+                case 0:
+                    {
+                        if (distrParam1 < 0)
+                            distrParam1 = rand.Next(3);
+
+                        if (distrParam2 < 0)
+                            distrParam2 = rand.Next(100);
+
+                        distrParam1 = 1;
+
+                        if (distrParam1 == 0)
+                        {
+                            x[id] = rand.Next(gl_Width);
+                            y[id] = rand.Next(gl_Height);
+                        }
+                        else if (distrParam1 == 1)
+                        {
+                            x[id] = rand.Next(gl_Width);
+                            y[id] = rand.Next(gl_Width) - gl_Width / 4;
+                        }
+                        else
+                        {
+                            x[id] = distrParam2 / 2 + rand.Next(gl_Width - distrParam2);
+                            y[id] = distrParam2 / 2 + rand.Next(gl_Height - distrParam2);
+                        }
+                    }
+                    break;
+
+                // Random x, random y : box
+                case 1:
+                    {
+                        if (distrParam1 < 0)
+                            distrParam1 = 300 + rand.Next(gl_x0);
+
+                        if (distrParam2 < 0)
+                            distrParam2 = 300 + rand.Next(gl_y0);
+
+                        if (distrParam3 < 0)
+                            distrParam3 = rand.Next(3 * gl_x0 / 2);
+
+                        if (distrParam4 < 0)
+                            distrParam4 = rand.Next(gl_y0);
+
+                        x[id] = rand.Next(distrParam1) + distrParam3;
+                        y[id] = rand.Next(distrParam2) + distrParam4;
+                    }
+                    break;
+
+                // Random x, y fills the center stripe
+                case 2:
+                    {
+                        if (distrParam1 < 0)
+                            distrParam1 = 3 + rand.Next(666);
+
+                        x[id] = rand.Next(gl_Width);
+                        y[id] = gl_y0 - distrParam1 / 2 + rand.Next(distrParam1);
+                    }
+                    break;
+
+                // Random x, y forms 2 horizontal lines
+                case 3:
+                    {
+                        if (distrParam1 < 0)
+                            distrParam1 = rand.Next(2);
+
+                        x[id] = rand.Next(gl_Width);
+
+                        if (distrParam1 == 0)
+                        {
+                            y[id] = myUtils.randomChance(rand, 1, 2)
+                                        ? gl_y0 - 200
+                                        : gl_y0 + 200;
+                        }
+                        else
+                        {
+                            y[id] = myUtils.randomChance(rand, 1, 2)
+                                    ? myUtils.randomChance(rand, 1, 2)
+                                        ? gl_y0 - 200
+                                        : gl_y0 + 200
+                                    : rand.Next(gl_Height);
+                        }
+                    }
+                    break;
+
+                // Random x, y forms several horizontal lines
+                case 4:
+                    {
+                        if (distrParam2 < 0)
+                            distrParam2 = 3 + rand.Next(100);
+
+                        x[id] = rand.Next(gl_Width);
+                        y[id] = rand.Next(gl_Height);
+                        y[id] -= y[id] % distrParam2;
+                    }
+                    break;
+
+                // x and y forms several vertical/horizontal lines
+                case 5:
+                    {
+                        if (distrParam2 < 0)
+                            distrParam2 = 3 + rand.Next(100);
+
+                        x[id] = rand.Next(gl_Width);
+                        y[id] = rand.Next(gl_Height);
+
+                        switch (rand.Next(2))
+                        {
+                            case 0: x[id] -= x[id] % distrParam2; break;
+                            case 1: y[id] -= y[id] % distrParam2; break;
+                        }
+                    }
+                    break;
+
+                // Ring, Circle
+                case 6:
+                    {
+                        // Radius
+                        if (distrParam1 < 0)
+                            distrParam1 = 100 + rand.Next(gl_y0);
+
+                        // Ring Width
+                        if (distrParam2 < 0)
+                            distrParam2 = 1 + rand.Next(99);
+
+                        // Ring vs Circle
+                        if (distrParam3 < 0)
+                            distrParam3 = rand.Next(2);
+
+                        float theta = myUtils.randFloat(rand) * TWO_PI;
+
+                        if (distrParam3 == 0)
+                        {
+                            // Ring
+                            x[id] = gl_x0 + (float)Math.Sin(theta) * distrParam1 + rand.Next(distrParam2);
+                            y[id] = gl_y0 + (float)Math.Cos(theta) * distrParam1 + rand.Next(distrParam2);
+                        }
+                        else
+                        {
+                            // Circle
+                            x[id] = gl_x0 + (float)Math.Sin(theta) * rand.Next(distrParam1);
+                            y[id] = gl_y0 + (float)Math.Cos(theta) * rand.Next(distrParam1);
+                        }
+                    }
+                    break;
+            }
+
+            softenCoords();
+
+            return;
         }
 
         // ---------------------------------------------------------------------------------------------------------------
 
-        private void getHeavyParticleColor()
+        private void getHeavyParticleColor(int id)
         {
+            if (attractorColorMode < 0)
+                attractorColorMode = rand.Next(4);
+
+            switch (attractorColorMode)
+            {
+                // Totally Random
+                case 0:
+                    R[id] = myUtils.randFloat(rand);
+                    G[id] = myUtils.randFloat(rand);
+                    B[id] = myUtils.randFloat(rand);
+                    break;
+
+                // All Black
+                case 1:
+                    R[id] = G[id] = B[id] = 0;
+                    break;
+
+                // All Black -- Ext
+                case 2:
+                    R[id] = G[id] = B[id] = gl_R = gl_B = gl_G = 0;
+                    break;
+
+                // R - G - B
+                case 3:
+                    switch (rand.Next(3))
+                    {
+                        case 0: R[id] = 1; G[id] = 0; B[id] = 0; break;
+                        case 1: R[id] = 0; G[id] = 1; B[id] = 0; break;
+                        case 2: R[id] = 0; G[id] = 0; B[id] = 1; break;
+                    }
+                    break;
+            }
+
         }
 
         // ---------------------------------------------------------------------------------------------------------------
@@ -352,13 +667,11 @@ namespace my
 
                 for (int i = globalColorStage; i < n; i++)
                 {
-                    var atr = list[i] as thisClass;
-
                     globalColorStage = i + 1;
 
-                    atr.R = gl_R;
-                    atr.G = gl_B;
-                    atr.B = gl_G;
+                    R[i] = gl_R;
+                    G[i] = gl_B;
+                    B[i] = gl_G;
 
                     if (globalColorStage != n)
                     {
