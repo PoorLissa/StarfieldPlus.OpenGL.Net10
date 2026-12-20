@@ -45,6 +45,9 @@ namespace my
 
         [DllImport("user32.dll")]
         public static extern int SendMessage(IntPtr hWnd, int wMsg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("glfw3.dll", CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr glfwGetWin32Window(IntPtr window);
     };
 
     // Custom methods build up on imported WinAPIs

@@ -1,17 +1,7 @@
 ﻿using GLFW;
-using static OpenGL.GL;
-using System;
-using System.Collections.Generic;
-using System.Windows.Forms;
 using StarfieldPlus.OpenGL;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Drawing.Text;
 using StarfieldPlus.OpenGL.myUtils;
-using System.Media;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement.TaskbarClock;
-using System.Security.AccessControl;
+using static OpenGL.GL;
 
 
 #pragma warning disable CS0162                      // Unreachable code warnings
@@ -22,11 +12,10 @@ namespace my
     // Additional parameters could be stored in this object
     public class myObjectParams
     {
-        public myObjectParams()
-        {
+        public myObjectParams() {
         }
-        ~myObjectParams()
-        {
+
+        ~myObjectParams() {
         }
     }
 
@@ -260,7 +249,17 @@ namespace my
                 myOGL.PrepareContextHints();
 
                 // Create window
+                // Pass IntPtr.Zero for monitor so GLFW doesn't enter exclusive mode and strip topmost
+                //GLFW.Window openGL_Window = Glfw.CreateWindow(mode.Width, mode.Height, "Topmost App", GLFW.Monitor.None, GLFW.Window.None);
                 GLFW.Window openGL_Window = myOGL.CreateWindow(ref gl_Width, ref gl_Height, "scr.OpenGL", scr.GetMode());
+
+                Glfw.MakeContextCurrent(openGL_Window);
+                Import(Glfw.GetProcAddress);
+
+                Glfw.SetWindowPosition(openGL_Window, 0, 0);
+
+                // Make the window topmost
+                makeTopmost(openGL_Window);
 
                 // Set Blend mode
                 {
@@ -279,10 +278,8 @@ namespace my
                 // Hide cursor
                 Glfw.SetInputMode(openGL_Window, InputMode.Cursor, (int)GLFW.CursorMode.Hidden);
 
-                // Make the window topmost (in the case of task scheduler)
-                makeTopmost(openGL_Window);
 
-                // Main Procedure
+                // --- Main Procedure ---
                 {
                     Log($"Scr: Process, gl_State = {Program.gl_State}, _monitorOffTime = {_monitorOffTime}, _systemSleepTime = {_systemSleepTime}");
 
@@ -291,6 +288,7 @@ namespace my
                     Log($"Scr: PostProcess");
                     PostProcess(openGL_Window);
                 }
+
 
                 // Show cursor
                 Glfw.SetInputMode(openGL_Window, InputMode.Cursor, (int)GLFW.CursorMode.Normal);
@@ -352,14 +350,17 @@ namespace my
 
         // ---------------------------------------------------------------------------------------------------------------
 
+        // Make the process window topmost
         private void makeTopmost(GLFW.Window window)
         {
-            // Make the process window topmost, as the TaskScheduler might run it in a background
             if (Program.gl_State == Program.STATE.TASK_SCHEDULER || Program.gl_State == Program.STATE.MANAGED_MAIN)
             {
-#pragma warning disable
-                if (window != IntPtr.Zero)
+                // Get the exact HWND from GLFW (assuming GLFW.Window wraps or casts to IntPtr)
+                IntPtr hwnd = my.myWinAPI.glfwGetWin32Window((nint)window);
+
+                if (hwnd != IntPtr.Zero)
                 {
+#pragma warning disable
                     int SWP_ASYNCWINDOWPOS = 0x4000;    // If the calling thread and the thread that owns the window are attached to different input queues, the system posts the request to the thread that owns the window. This prevents the calling thread from blocking its execution while other threads process the request.
                     int SWP_DEFERERASE     = 0x2000;    // Prevents generation of the WM_SYNCPAINT message.
                     int SWP_DRAWFRAME      = 0x0020;    // Draws a frame(defined in the window's class description) around the window.
@@ -375,14 +376,12 @@ namespace my
                     int SWP_NOSIZE         = 0x0001;    // Retains the current size(ignores the cx and cy parameters)
                     int SWP_NOZORDER       = 0x0004;    // Retains the current Z order(ignores the hWndInsertAfter parameter)
                     int SWP_SHOWWINDOW     = 0x0040;    // Displays the window
-
-                    int flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+#pragma warning restore
+                    int flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW;
                     int HWND_TOPMOST = -1;
 
-                    var handle = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
-                    my.myWinAPI.SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, flags);
+                    my.myWinAPI.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
                 }
-#pragma warning restore
             }
 
             return;
@@ -404,6 +403,10 @@ namespace my
                         // Windows 11 note:
                         // I changed the manager, so it does not restart the scr unless the user presses a key or moves the mouse after the scr run has ended;
                         // So for now let's live without this postprocessing: let's let it just close the scr now
+
+                        // upd: I know something's off, as sometimes when it is time to turn off the monitor,
+                        // the scr exits and never runs again until I press a key or move a mouse;
+                        // todo: Investigate this
 #if false
                         Glfw.SetWindowShouldClose(window, false);
 

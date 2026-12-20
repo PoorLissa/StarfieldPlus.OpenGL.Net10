@@ -12,6 +12,18 @@ class myOGL
     // Set some common hints for the OpenGL profile creation
     public static void PrepareContextHints()
     {
+        var monitor = Glfw.PrimaryMonitor;
+        var mode = Glfw.GetVideoMode(monitor);
+
+        Glfw.WindowHint(Hint.Decorated, false);
+        Glfw.WindowHint(Hint.Floating, true);
+        Glfw.WindowHint(Hint.RedBits, mode.RedBits);
+        Glfw.WindowHint(Hint.GreenBits, mode.GreenBits);
+        Glfw.WindowHint(Hint.BlueBits, mode.BlueBits);
+        Glfw.WindowHint(Hint.RefreshRate, mode.RefreshRate);
+
+        return;
+
         Glfw.WindowHint(Hint.ClientApi, ClientApi.OpenGL);
         Glfw.WindowHint(Hint.ContextVersionMajor, 3);
         Glfw.WindowHint(Hint.ContextVersionMinor, 3);

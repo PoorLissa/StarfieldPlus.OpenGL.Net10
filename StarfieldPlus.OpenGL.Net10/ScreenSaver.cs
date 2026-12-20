@@ -36,9 +36,10 @@ public class ScreenSaver
 
         myOGL.getDesktopResolution(ref my.myObject.gl_Width, ref my.myObject.gl_Height);
 
+        _mode = 1;
+
 #if DEBUG
         bool isWindowed = false;
-        _mode = 1;
 
         if (isWindowed)
         {
@@ -46,8 +47,6 @@ public class ScreenSaver
             my.myObject.gl_Width  = 1920;
             my.myObject.gl_Height = 1200;
         }
-#else
-        _mode = 1;
 #endif
     }
 
