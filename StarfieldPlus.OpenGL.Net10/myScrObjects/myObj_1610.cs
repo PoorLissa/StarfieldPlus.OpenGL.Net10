@@ -32,7 +32,7 @@ namespace my
         private static float gl_R = 0, gl_G = 0, gl_B = 0;
         private static float dimAlpha = 0.05f;
 
-        private static myScreenGradient? grad = null;
+        private static myScreenGradient grad = null;
 
         // ---------------------------------------------------------------------------------------------------------------
 
