@@ -1,6 +1,7 @@
 ﻿using GLFW;
 using System.Numerics;
 using static OpenGL.GL;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 
 /*
@@ -106,14 +107,13 @@ namespace my
             height = 600;
 
             string str = $"Obj = {Type}\n\n"                               +
-                            myUtils.strCountOf(list.Count, N)              +
+                            $"N : {N.ToString("#,##0")}\n"                 + 
                             $"n : {n}\n"                                   +
                             $"gravMode : {gravMode}\n"                     +
                             $"distribMode : {distribMode}\n"               +
                             $"attractorColorMode : {attractorColorMode}\n" +
                             $"usePredefinedPts : {usePredefinedPts}\n"     +
-                            $"useRandMass : {useRandMass}\n"               +
-                            $"file: {colorPicker.GetFileName()}"
+                            $"useRandMass : {useRandMass}\n"
                 ;
             return str;
         }
@@ -290,7 +290,7 @@ namespace my
                     var vDistInv = Vector<float>.One / Vector.SquareRoot(vDistSq);
                     var vFactor = vBaseG_Mass * vDistInv;
 
-                    //var vInvDistCube = Vector<float>.One / (vDistSq * vDist); // (1 / dist^3)
+                    //var vInvDistCube = Vector<float>.One / (vDistSq * Vector.SquareRoot(vDistSq)); // (1 / dist^3)
                     //var vFactor = vBaseG_Mass * vInvDistCube;
 
                     vAccX += vDiffX * vFactor;
