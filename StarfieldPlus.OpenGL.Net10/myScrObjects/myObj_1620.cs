@@ -42,14 +42,11 @@ namespace my
 
         // ---------------------------------------------------------------------------------------------------------------
 
-        private int ttl;
-
         private static bool usePredefinedPts = false, useRandMass = false;
         private static int N = 0, n = 0, gravMode = 0, distribMode = -1, attractorColorMode = -1;
         private static int distrParam1 = -1, distrParam2 = -1, distrParam3 = -1, distrParam4 = -1;
         private static int globalColorStage = 0, globalColorTtl = 0;
         private static float gl_R = 0, gl_G = 0, gl_B = 0;
-        private static float dimAlpha = 0.05f;
 
         private static myScreenGradient grad = null;
 
