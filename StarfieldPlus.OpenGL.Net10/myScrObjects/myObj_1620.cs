@@ -16,7 +16,7 @@ namespace my
     public class myObj_1620 : myObject
     {
         // Priority
-        public static int Priority => 99910;
+        public static int Priority => 9910;
 		public static System.Type Type => typeof(thisClass);
 
         const float TWO_PI = 6.28318530718f;

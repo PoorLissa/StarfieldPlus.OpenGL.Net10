@@ -283,6 +283,7 @@ public class ScreenSaver
             my.myObj_1600.Type,     // Parent particles spawn spirals
             my.myObj_1610.Type,     // Warped gravity
             my.myObj_1620.Type,     // Warped gravity, vectorized
+            my.myObj_1630.Type,     // Collatz Conjecture
 
             my.myObj_9999_test_002c.Type,
             my.myObj_9998.Type,     // Test rotating shape, unfinished yet good
