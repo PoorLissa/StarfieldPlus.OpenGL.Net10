@@ -46,7 +46,7 @@ namespace my
         private static bool useRandMass = false;
         private static int N = 0, n = 0, gravMode = 0, ownGravMode = 1, distribMode = -1, attractorColorMode = -1, attractorDistribMode = -1;
         private static int distrParam1 = -1, distrParam2 = -1, distrParam3 = -1, distrParam4 = -1, predefinedPtsMode = -1;
-        private static int globalColorStage = 0, globalColorTtl = 0;
+        private static int globalColorStage = 0, globalColorTtl = 0, vectorSize = 0, chunkCount = 0;
         private static float gl_R = 0, gl_G = 0, gl_B = 0;
 
         private static myScreenGradient grad = null;
@@ -68,14 +68,14 @@ namespace my
                 N = 250 * 1000 * 4;
 
                 // Pad N to the next multiple of Vector<float>.Count to avoid out-of-bounds reads
-                int vectorSize = Vector<float>.Count;
+                vectorSize = Vector<float>.Count;
                 int paddedCount = (N + vectorSize - 1) / vectorSize * vectorSize;
                 N = paddedCount;
 
                 // Set to 25, but this number will be changed
                 n = 25;
 
-                gravMode = rand.Next(3);
+                gravMode = rand.Next(4);
                 predefinedPtsMode = myUtils.randomChance(rand, 1, 3) ? rand.Next(2) : -1;
                 useRandMass = myUtils.randomChance(rand, 1, 3);
                 globalColorTtl = 10000;
@@ -99,11 +99,12 @@ namespace my
                 {
                     case 0: ownGravMode = 0; break;
                     case 1: ownGravMode = 1; break;
-                    case 2: ownGravMode = rand.Next(2); break;
+                    case 2: ownGravMode = 2; break;
+                    case 3: ownGravMode = rand.Next(3); break;
                 }
 
-                // todo: !!!
-                //isAttract = myUtils.randomChance(rand, 7, 8);
+                // Never change it anymore!
+                chunkCount = N / vectorSize;
             }
 
             initLocal();
@@ -141,6 +142,52 @@ namespace my
         protected override void setNextMode()
         {
             initLocal();
+
+            // Reset these to make sure it reinitializes again
+            attractorColorMode = -1;
+            distribMode = -1;
+            globalColorStage = 0;
+            gl_R = gl_G = gl_G = 0;
+
+            gravMode = rand.Next(4);
+            attractorDistribMode = rand.Next(7);
+            useRandMass = myUtils.randomChance(rand, 1, 3);
+
+            switch (gravMode)
+            {
+                case 0: ownGravMode = 0; break;
+                case 1: ownGravMode = 1; break;
+                case 2: ownGravMode = 2; break;
+                case 3: ownGravMode = rand.Next(3); break;
+            }
+
+            for (int id = 0; id < n; id++)
+            {
+                getAttractorDistribution(id);
+                getHeavyParticleColor(id);
+
+                Mass[id] = 1000 + (useRandMass ? rand.Next(3333) : 0);
+
+                // Negative mass will repel particles
+                if (myUtils.randomChance(rand, 1, 8))
+                    Mass[id] *= -1;
+            }
+
+            for (int id = 0; id < N; id++)
+            {
+                dx[id] = 0;
+                dy[id] = 0;
+
+                size[id] = 0.5f;
+                mass[id] = 1.0f;
+
+                r[id] = myUtils.randFloat(rand);
+                g[id] = myUtils.randFloat(rand);
+                b[id] = myUtils.randFloat(rand);
+                a[id] = 0.1f;
+
+                setInitialDistribution(id);
+            }
         }
 
         // ---------------------------------------------------------------------------------------------------------------
@@ -169,6 +216,11 @@ namespace my
 
                 Size[id] = 3;
                 Mass[id] = 1000 + (useRandMass ? rand.Next(3333) : 0);
+
+                // Negative mass will repel particles
+                if (myUtils.randomChance(rand, 1, 8))
+                    Mass[id] *= -1;
+
                 colorAbsorptionRate[id] = 10;
 
                 switch (rand.Next(4))
@@ -240,6 +292,7 @@ namespace my
             {
                 case 0: func1(); break;
                 case 1: func2(); break;
+                case 2: func3(); break;
             }
         }
 
@@ -340,7 +393,8 @@ namespace my
 
             if (distribMode < 0)
             {
-                distribMode = rand.Next(7);
+                distribMode = rand.Next(8);
+                distrParam1 = distrParam2 = distrParam3 = distrParam4 = -1;
             }
 
             switch (distribMode)
@@ -488,6 +542,21 @@ namespace my
                             x[id] = gl_x0 + (float)Math.Sin(theta) * rand.Next(distrParam1);
                             y[id] = gl_y0 + (float)Math.Cos(theta) * rand.Next(distrParam1);
                         }
+                    }
+                    break;
+
+                // Outside of the screen
+                case 7:
+                    {
+                        // Radius
+                        if (distrParam1 < 0)
+                            distrParam1 = 200 + rand.Next(300);
+
+                        float theta = myUtils.randFloat(rand) * TWO_PI;
+                        int rad2 = 900 + rand.Next(999);
+
+                        x[id] += gl_x0 + (float)Math.Sin(theta) * (distrParam1 + rad2);
+                        y[id] += gl_y0 + (float)Math.Cos(theta) * (distrParam1 + rad2);
                     }
                     break;
             }
@@ -699,9 +768,6 @@ namespace my
 
         private void func1()
         {
-            int vectorSize = Vector<float>.Count;
-            int chunkCount = N / vectorSize;        // Total padded SIMD chunks
-
             float Grav = 0.00001f;
 
             var vSoftening = new Vector<float>(1e-4f);
@@ -825,9 +891,6 @@ namespace my
         // for dist^3
         private void func2()
         {
-            int vectorSize = Vector<float>.Count;
-            int chunkCount = N / vectorSize;        // Total padded SIMD chunks
-
             float Grav = 1.0f;
 
             var vSoftening = new Vector<float>(1e-4f);
@@ -941,6 +1004,130 @@ namespace my
                      vR.CopyTo(r, i);
                      vG.CopyTo(g, i);
                      vB.CopyTo(b, i);
+                }
+            });
+
+            return;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        // for dist^4
+        private void func3()
+        {
+            float Grav = 100.0f;
+
+            var vSoftening = new Vector<float>(1e-4f);
+            var vG = new Vector<float>(Grav);
+
+            var vNul = Vector<float>.Zero;
+            var vOne = Vector<float>.One;
+
+            // Parallelize across chunks of small particles for multi-core scaling
+            System.Threading.Tasks.Parallel.For(0, chunkCount, chunkIndex =>
+            {
+                int i = chunkIndex * vectorSize;
+
+                // Load a SIMD chunk of small particles
+                var vX = new Vector<float>(x, i);
+                var vY = new Vector<float>(y, i);
+                var vDx = new Vector<float>(dx, i);
+                var vDy = new Vector<float>(dy, i);
+
+                var vR = new Vector<float>(r, i);
+                var vG = new Vector<float>(g, i);
+                var vB = new Vector<float>(b, i);
+
+                var vAccX = Vector<float>.Zero;
+                var vAccY = Vector<float>.Zero;
+
+                // Register-only accumulators (no need for external arrays!)
+                var vTotalWeight = Vector<float>.Zero;
+                var vWeightedR = Vector<float>.Zero;
+                var vWeightedG = Vector<float>.Zero;
+                var vWeightedB = Vector<float>.Zero;
+
+                // Loop over the attractors one by one
+                for (int attr = 0; attr < n; attr++)
+                {
+                    // Broadcast attractor's properties across all SIMD lanes
+                    var vBaseX = new Vector<float>(X[attr]);
+                    var vBaseY = new Vector<float>(Y[attr]);
+                    var vBaseM = new Vector<float>(Mass[attr]);
+
+                    // Attractor Colors
+                    var vBaseR = new Vector<float>(R[attr]);
+                    var vBaseG = new Vector<float>(G[attr]);
+                    var vBaseB = new Vector<float>(B[attr]);
+                    var vColorAbsorbtionRate = new Vector<float>(colorAbsorptionRate[attr]);
+
+                    var vBaseG_Mass = vBaseM * Grav;
+                    var vDiffX = vBaseX - vX;
+                    var vDiffY = vBaseY - vY;
+
+                    var vDistSq = (vDiffX * vDiffX) + (vDiffY * vDiffY) + vSoftening;
+
+                    // (1 / dist^4)
+                    var vInvDistCube = Vector<float>.One / (vDistSq * vDistSq);
+                    var vFactor = vBaseG_Mass * vInvDistCube;
+
+                    vAccX += vDiffX * vFactor;
+                    vAccY += vDiffY * vFactor;
+
+                    // Accumulate color weighted by (grav_force * attractorAbsorptionRate)
+                    {
+                        var vWeight = vFactor * vColorAbsorbtionRate;
+                        vTotalWeight += vWeight;
+
+                        vWeightedR += vWeight * new Vector<float>(R[attr]);
+                        vWeightedG += vWeight * new Vector<float>(G[attr]);
+                        vWeightedB += vWeight * new Vector<float>(B[attr]);
+                    }
+                }
+
+                // Update velocities and positions in the same pass (fused loop)
+                {
+                    vDx += vAccX;
+                    vDy += vAccY;
+
+                    vX += vDx;
+                    vY += vDy;
+                }
+
+                // Final Color Blend (Branchless SIMD)
+                {
+                    // Mask of particles where vTotalWeight > 0
+                    var hasPullMask = Vector.GreaterThan(vTotalWeight, vNul);
+
+                    // Avoid division by zero by replacing 0 weights with 1.0f before dividing
+                    var safeWeight = Vector.ConditionalSelect(hasPullMask, vTotalWeight, vOne);
+                    var invTotalWeight = vOne / safeWeight;
+
+                    var targetR = vWeightedR * invTotalWeight;
+                    var targetG = vWeightedG * invTotalWeight;
+                    var targetB = vWeightedB * invTotalWeight;
+
+                    // Clamp blend to [0.0f, 1.0f]
+                    var blend = Vector.Max(vNul, Vector.Min(vOne, vTotalWeight));
+
+                    // Zero out blend for any particle that had 0 pull
+                    blend = Vector.ConditionalSelect(hasPullMask, blend, vNul);
+
+                    // Lerp toward target and store
+                    vR += (targetR - vR) * blend;
+                    vG += (targetG - vG) * blend;
+                    vB += (targetB - vB) * blend;
+                }
+
+                // Write updated vectors back to memory once per chunk
+                {
+                    vDx.CopyTo(dx, i);
+                    vDy.CopyTo(dy, i);
+                    vX.CopyTo(x, i);
+                    vY.CopyTo(y, i);
+                    vR.CopyTo(r, i);
+                    vG.CopyTo(g, i);
+                    vB.CopyTo(b, i);
                 }
             });
 
