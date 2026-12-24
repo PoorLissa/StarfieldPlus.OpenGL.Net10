@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 /*
             var gen = new MarkovCharacterGenerator(5);
@@ -71,6 +72,18 @@ internal class MarkovCharacterGenerator
         {
             text = reader.ReadToEnd();
 
+            // 1. Remove standard and curly quotes/apostrophes, backticks, and prime symbols
+            // ' " \u2018 (‘) \u2019 (’) \u201C (“) \u201D (”) \u0060 (`) \u00B4 (´) \u2032 (′) \u2033 (″)
+            //string noQuotes = Regex.Replace(text, @"['""\u2018\u2019\u201C\u201D\u0060\u00B4\u2032\u2033\u2013\u2014\u00AB\u00BB\u2006]", "");
+
+            string noQuotes = Regex.Replace(text, @"['""\u2018\u201C\u201D\u0060\u00B4\u2032\u2033\u2013\u2014\u00AB\u00BB]", "");
+            string Quotes = Regex.Replace(noQuotes, @"['""\u2019]", "'");
+
+            // Collapse multiple whitespaces (spaces, tabs, newlines) into a single space and trim ends
+            string singleSpaced = Regex.Replace(Quotes, @"\s+", " ").Trim();
+
+            text = singleSpaced;
+
             for (int i = 0; i < text.Length - _contextLength; i++)
             {
                 string context = text.Substring(i, _contextLength);
@@ -97,6 +110,25 @@ internal class MarkovCharacterGenerator
         }
 
         return;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+
+    public string getFirst()
+    {
+        var list = new List<string>();
+
+        foreach (var item in _charData)
+        {
+            string txt = item.Key;
+
+            char ch = txt[0];
+
+            if (char.IsUpper(ch))
+                list.Add(txt);
+        }
+
+        return list[_rand.Next(list.Count)];
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -137,6 +169,18 @@ internal class MarkovCharacterGenerator
             // Set the final character
             span[^1] = state.ch;
         });
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+
+    public void appendNextChar(ref string outText, string context, char nextChar)
+    {
+        if (context[_contextLength - 2] == '?' || context[_contextLength - 2] == '!' || context[_contextLength - 2] == '.')
+        {
+            nextChar = char.ToUpper(nextChar);
+        }
+
+        outText += nextChar;
     }
 
 }

@@ -314,10 +314,11 @@ class TexText
                 "Hastalavistababy"
             };
 
-        const int N = 8;
+        const int N = 9;
         string[] arr2 = new string[N] {
                 "абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
                 "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ",
+                " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\r\n",
                 "abcdefghijklmnopqrstuvwxyz",
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
                 "0123456789",

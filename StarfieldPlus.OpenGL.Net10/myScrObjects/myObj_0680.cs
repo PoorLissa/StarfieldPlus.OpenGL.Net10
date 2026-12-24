@@ -24,6 +24,13 @@ namespace my
                 a = rowA + myUtils.randFloatSigned(rand) * 0.15f;
                 x = rowX;
             }
+
+            public symbolItem(float rowX, float rowY, float rowA, float rowSizeFactor, char ch)
+            {
+                index = ch - 32;
+                a = rowA + myUtils.randFloatSigned(rand) * 0.15f;
+                x = rowX;
+            }
         };
 
         // ---------------------------------------------------------------------------------------------------------------
@@ -39,10 +46,12 @@ namespace my
 
         private List<symbolItem> itemList = null;
 
-        private static int N = 0, size = 20, startY = -100;
+        private static int N = 0, size = 20, startY = gl_Height + 100;
+        private static string context = null;
 
         private static TexText tTex = null;
         private static myScreenGradient grad = null;
+        private static MarkovCharacterGenerator gen = null;
 
         // ---------------------------------------------------------------------------------------------------------------
 
@@ -73,6 +82,12 @@ namespace my
                     case 1: size += rand.Next(30); break;
                     case 2: size += rand.Next(50); break;
                 }
+
+/*
+                gen = new MarkovCharacterGenerator(5);
+                gen.buildDic("D:\\000\\zzz.alice2.txt", true);
+                context = gen.getFirst();
+*/
             }
 
             initLocal();
@@ -130,7 +145,7 @@ namespace my
             x = gl_x0 / 2;
             y = startY;
 
-            dy = 1.0f;
+            dy = -1.0f;
 
             //size = rand.Next(11) + 3;
             sizeFactor = 1.0f;
@@ -146,6 +161,30 @@ namespace my
             colorPicker.getColor(x, y, ref R, ref G, ref B);
 
             // Generate a line of text
+            if (false)
+            {
+                int maxWidth = gl_x0 + gl_x0 / 2;
+                float lastX = x;
+
+                char nextChar;
+                int i = 0;
+                string text = context;
+
+                do
+                {
+                    nextChar = gen.getNextChar(context);
+                    context = gen.rebuildContext(context, nextChar);
+
+                    var item = new symbolItem(lastX, y, A, sizeFactor, nextChar);
+
+                    itemList.Add(item);
+                    lastX = item.x + tTex.getFieldWidth(item.index);
+
+                    text += nextChar;
+                }
+                while (lastX < maxWidth);
+            }
+            else
             {
                 int maxWidth = gl_x0 + gl_x0 / 2;
                 float lastX = x;
@@ -179,7 +218,7 @@ namespace my
         {
             y += dy;
 
-            if (dy > 0 && y > gl_Height)
+            if ((dy > 0 && y > gl_Height) || (dy < 0 && y < -100))
             {
                 isDead = true;
             }
@@ -213,7 +252,6 @@ namespace my
 
             clearScreenSetup(doClearBuffer, 0.1f);
 
-
             {
                 while (list.Count < N)
                 {
@@ -222,7 +260,6 @@ namespace my
 
                 (list[0] as myObj_0680).isDead = false;
             }
-
 
             while (!Glfw.WindowShouldClose(window))
             {
@@ -244,7 +281,7 @@ namespace my
                 {
                     tTex.getTexInst().ResetBuffer();
 
-                    float minY = gl_Height;
+                    float minY = 0;
                     int idx = 0;
 
                     for (int i = 0; i != Count; i++)
@@ -254,7 +291,7 @@ namespace my
                         obj.Show();
                         obj.Move();
 
-                        if (obj.y < minY)
+                        if (obj.y > minY)
                         {
                             minY = obj.y;
                             idx = i;
@@ -265,7 +302,7 @@ namespace my
                     {
                         var topmost = list[idx] as myObj_0680;
 
-                        if (topmost.y - startY > topmost.yOffset)
+                        if (startY - topmost.y > topmost.yOffset)
                         {
                             for (int i = 0; i < N; i++)
                             {
