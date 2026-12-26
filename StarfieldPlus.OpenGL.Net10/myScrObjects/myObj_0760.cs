@@ -1,9 +1,5 @@
 ﻿using GLFW;
 using static OpenGL.GL;
-using System;
-using System.Collections.Generic;
-using System.Drawing.Text;
-using System.Reflection;
 
 
 /*
@@ -13,6 +9,8 @@ using System.Reflection;
 
 namespace my
 {
+    using thisClass = my.myObj_0760;
+
     public class myObj_0760 : myObject
     {
         private class findData {
@@ -24,19 +22,19 @@ namespace my
 
         // Priority
         public static int Priority => 23;
-		public static System.Type Type => typeof(myObj_0760);
+		public static System.Type Type => typeof(thisClass);
 
         private int state;
         private uint targetId, startId;
         private float x, y, dx, dy;
         private float size, A, R, G, B, angle = 0, dAngle;
 
-        private List<myObj_0760> neighbours = null;
+        private List<thisClass> neighbours = null;
         private myParticleTrail trail = null;
 
-        private static int N = 0, n = 0, shape = 0, nTrail = 0;
-        private static bool doFillShapes = false;
-        private static float dimAlpha = 0.05f;
+        private static int N = 0, n = 0, shape = 0, nTrail = 0, genMode = 0;
+        private static bool doFillShapes = false, doDrawGraph = true, doDrawLongEdges = false;
+        private static float dimAlpha = 0.05f, graphLineOpacity = 0.0f;
 
         private static myScreenGradient grad = null;
         private static myFreeShader shader = null;
@@ -60,11 +58,25 @@ namespace my
             // Global unmutable constants
             {
                 n = 333;
-                N = 333 + rand.Next(3333) + n;
+                N = 33 + n;
+
+                switch (rand.Next(3))
+                {
+                    case 0: N += rand.Next( 333); break;
+                    case 1: N += rand.Next(1111); break;
+                    case 2: N += rand.Next(3333); break;
+                }
 
                 shape = rand.Next(5);
 
                 nTrail = 123 + rand.Next(333);
+
+                genMode = rand.Next(3);
+
+                doDrawGraph = myUtils.randomChance(rand, 2, 3);
+                doDrawLongEdges = myUtils.randomChance(rand, 1, 3);
+
+                graphLineOpacity = myUtils.randFloat(rand) * 0.05f;
             }
 
             initLocal();
@@ -79,8 +91,6 @@ namespace my
             doFillShapes  = myUtils.randomBool(rand);
             doClearBuffer = true;
 
-            renderDelay = rand.Next(3) + 3;
-
             return;
         }
 
@@ -90,15 +100,17 @@ namespace my
         {
             height = 600;
 
-            string nStr(int   n) { return n.ToString("N0");    }
-            //string fStr(float f) { return f.ToString("0.000"); }
+            string nStr(int n) { return n.ToString("N0"); }
 
             string str = $"Obj = {Type}\n\n"                         +
                             $"N = {nStr(list.Count)} of {nStr(N)}\n" +
                             $"doClearBuffer = {doClearBuffer}\n"     +
                             $"n = {n}\n"                             +
                             $"nTrail = {nTrail}\n"                   +
-                            $"renderDelay = {renderDelay}\n"         +
+                            $"genMode = {genMode}\n"                 +
+                            $"doDrawGraph = {doDrawGraph}\n"         +
+                            $"doDrawLongEdges = {doDrawLongEdges}\n" +
+                            $"graphLineOpacity = {myUtils.fStr(graphLineOpacity)}\n" +
                             $"file: {colorPicker.GetFileName()}"
                 ;
             return str;
@@ -116,12 +128,26 @@ namespace my
 
         protected override void generateNew()
         {
-            x = rand.Next(gl_Width);
-            y = rand.Next(gl_Height);
+            switch (genMode)
+            {
+                case 0:
+                    x = rand.Next(gl_Width);
+                    y = rand.Next(gl_Height);
+                    break;
+
+                case 1:
+                    x = rand.Next(gl_Width - 200) + 100;
+                    y = rand.Next(gl_Height - 200) + 100;
+                    break;
+
+                case 2:
+                    x = rand.Next(gl_Width + 200) - 100;
+                    y = rand.Next(gl_Height + 200) - 100;
+                    break;
+            }
 
             dx = myUtils.randFloatSigned(rand);
             dy = myUtils.randFloatSigned(rand);
-
             dx = dy = 0;
 
             size = 3;
@@ -154,7 +180,7 @@ namespace my
             }
             else
             {
-                neighbours = new List<myObj_0760>();
+                neighbours = new List<thisClass>();
             }
 
             return;
@@ -174,7 +200,7 @@ namespace my
                             if (myUtils.randomChance(rand, 1, 3333))
                             {
                                 state = 1;
-                                var start = list[rand.Next(list.Count - 1 - n) + n] as myObj_0760;
+                                var start = list[rand.Next(list.Count - 1 - n) + n] as thisClass;
                                 startId = start.id;
                                 x = start.x;
                                 y = start.y;
@@ -200,7 +226,7 @@ namespace my
                         {
                             trail.update(x, y);
 
-                            var target = list[(int)targetId] as myObj_0760;
+                            var target = list[(int)targetId] as thisClass;
 
                             if (Math.Abs(dx) >= Math.Abs(x - target.x) || Math.Abs(dy) >= Math.Abs(y - target.y))
                             {
@@ -222,7 +248,7 @@ namespace my
                             if (myUtils.randomChance(rand, 1, 123))
                             {
                                 state = 1;
-                                var start = list[(int)targetId] as myObj_0760;
+                                var start = list[(int)targetId] as thisClass;
 
                                 int next = -1;
 
@@ -257,13 +283,12 @@ namespace my
             }
             else
             {
+                x += dx;
+                y += dy;
                 angle += dAngle;
             }
 
             return;
-
-            x += dx;
-            y += dy;
 
             dx += myUtils.randFloatSigned(rand) * 0.01f;
             dy += myUtils.randFloatSigned(rand) * 0.01f;
@@ -277,9 +302,6 @@ namespace my
             }
 
             return;
-
-            x += dx;
-            y += dy;
 
             if (x < 0 || x > gl_Width || y < 0 || y > gl_Height)
             {
@@ -302,54 +324,44 @@ namespace my
                     shader.SetColor(R, G, B, A);
                     shader.Draw(x, y, size, size, 10);
                 }
-
-                return;
             }
             else
             {
-                for (int i = 0; i < neighbours.Count; i++)
+                float size2x = size * 2;
+
+                switch (shape)
                 {
-                    var other = neighbours[i];
+                    // Instanced squares
+                    case 0:
+                        myPrimitive._RectangleInst.setInstanceCoords(x - size, y - size, size2x, size2x);
+                        myPrimitive._RectangleInst.setInstanceColor(R, G, B, A);
+                        myPrimitive._RectangleInst.setInstanceAngle(angle);
+                        break;
 
-                    myPrimitive._LineInst.setInstanceCoords(x, y, other.x, other.y);
-                    myPrimitive._LineInst.setInstanceColor(1, 1, 1, 0.1f);
+                    // Instanced triangles
+                    case 1:
+                        myPrimitive._TriangleInst.setInstanceCoords(x, y, size, angle);
+                        myPrimitive._TriangleInst.setInstanceColor(R, G, B, A);
+                        break;
+
+                    // Instanced circles
+                    case 2:
+                        myPrimitive._EllipseInst.setInstanceCoords(x, y, size2x, angle);
+                        myPrimitive._EllipseInst.setInstanceColor(R, G, B, A);
+                        break;
+
+                    // Instanced pentagons
+                    case 3:
+                        myPrimitive._PentagonInst.setInstanceCoords(x, y, size2x, angle);
+                        myPrimitive._PentagonInst.setInstanceColor(R, G, B, A);
+                        break;
+
+                    // Instanced hexagons
+                    case 4:
+                        myPrimitive._HexagonInst.setInstanceCoords(x, y, size2x, angle);
+                        myPrimitive._HexagonInst.setInstanceColor(R, G, B, A);
+                        break;
                 }
-            }
-
-            float size2x = size * 2;
-
-            switch (shape)
-            {
-                // Instanced squares
-                case 0:
-                    myPrimitive._RectangleInst.setInstanceCoords(x - size, y - size, size2x, size2x);
-                    myPrimitive._RectangleInst.setInstanceColor(R, G, B, A);
-                    myPrimitive._RectangleInst.setInstanceAngle(angle);
-                    break;
-
-                // Instanced triangles
-                case 1:
-                    myPrimitive._TriangleInst.setInstanceCoords(x, y, size, angle);
-                    myPrimitive._TriangleInst.setInstanceColor(R, G, B, A);
-                    break;
-
-                // Instanced circles
-                case 2:
-                    myPrimitive._EllipseInst.setInstanceCoords(x, y, size2x, angle);
-                    myPrimitive._EllipseInst.setInstanceColor(R, G, B, A);
-                    break;
-
-                // Instanced pentagons
-                case 3:
-                    myPrimitive._PentagonInst.setInstanceCoords(x, y, size2x, angle);
-                    myPrimitive._PentagonInst.setInstanceColor(R, G, B, A);
-                    break;
-
-                // Instanced hexagons
-                case 4:
-                    myPrimitive._HexagonInst.setInstanceCoords(x, y, size2x, angle);
-                    myPrimitive._HexagonInst.setInstanceColor(R, G, B, A);
-                    break;
             }
 
             return;
@@ -362,18 +374,14 @@ namespace my
             uint cnt = 0;
             initShapes();
 
-
             clearScreenSetup(doClearBuffer, 0.1f);
 
-
             while (list.Count < N)
-            {
-                list.Add(new myObj_0760());
-            }
-
+                list.Add(new thisClass());
 
             findNeighbours(6);
 
+            stopwatch = new StarfieldPlus.OpenGL.myUtils.myStopwatch(true);
 
             while (!Glfw.WindowShouldClose(window))
             {
@@ -403,15 +411,50 @@ namespace my
                     inst.ResetBuffer();
                     myLineInst._LineInst.ResetBuffer();
 
-                    for (int i = 0; i != Count; i++)
+                    // Draw the graph first;
+                    // Use double draw to render smoother lines
+                    if (doDrawGraph)
                     {
-                        var obj = list[i] as myObj_0760;
+                        for (int i = 0; i != Count; i++)
+                        {
+                            if (i >= n)
+                            {
+                                var obj = list[i] as thisClass;
 
-                        obj.Show();
-                        obj.Move();
+                                for (int j = 0; j < obj.neighbours.Count; j++)
+                                {
+                                    var other = obj.neighbours[j];
+
+                                    myPrimitive._LineInst.setInstanceCoords(obj.x, obj.y, other.x, other.y);
+                                    myPrimitive._LineInst.setInstanceColor(1, 1, 1, graphLineOpacity);
+                                }
+                            }
+                        }
+
+                        myLineInst._LineInst.setLineWidth(3);
+                        myLineInst._LineInst.Draw();
+
+                        myLineInst._LineInst.setLineWidth(1);
+                        myLineInst._LineInst.Draw();
                     }
 
-                    myLineInst._LineInst.Draw();
+                    // Draw the rest of it
+                    {
+                        myLineInst._LineInst.ResetBuffer();
+
+                        for (int i = 0; i != Count; i++)
+                        {
+                            var obj = list[i] as thisClass;
+
+                            obj.Show();
+                            obj.Move();
+                        }
+
+                        myLineInst._LineInst.setLineWidth(3);
+                        myLineInst._LineInst.Draw();
+                        myLineInst._LineInst.setLineWidth(1);
+                        myLineInst._LineInst.Draw();
+                    }
 
                     if (doFillShapes)
                     {
@@ -425,8 +468,8 @@ namespace my
                     inst.Draw(false);
                 }
 
+                stopwatch.WaitAndRestart();
                 cnt++;
-                System.Threading.Thread.Sleep(renderDelay);
             }
 
             return;
@@ -469,13 +512,13 @@ namespace my
 
             for (int i = n; i < list.Count; i++)
             {
-                var obj1 = list[i] as myObj_0760;
+                var obj1 = list[i] as thisClass;
 
                 for (int j = n; j < list.Count; j++)
                 {
                     if (i != j)
                     {
-                        var obj2 = list[j] as myObj_0760;
+                        var obj2 = list[j] as thisClass;
 
                         float dx = obj1.x - obj2.x;
                         float dy = obj1.y - obj2.y;
@@ -503,13 +546,13 @@ namespace my
 
                 for (int index = 0; index < numConnections; index++)
                 {
-                    obj1.neighbours.Add(list[listFData[index].index] as myObj_0760);
+                    obj1.neighbours.Add(list[listFData[index].index] as thisClass);
                 }
 
-                if (myUtils.randomChance(rand, 1, 111))
+                if (doDrawLongEdges && myUtils.randomChance(rand, 1, 111))
                 {
                     int idx = rand.Next(listFData.Count);
-                    obj1.neighbours.Add(list[listFData[idx].index] as myObj_0760);
+                    obj1.neighbours.Add(list[listFData[idx].index] as thisClass);
                 }
 
                 listFData.Clear();
